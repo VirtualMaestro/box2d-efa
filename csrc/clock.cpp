@@ -19,6 +19,13 @@ extern "C" int __wrap_clock_gettime( clockid_t id, struct timespec* ts )
 	return 0;
 }
 
+// Box2D since #1133 reads emscripten_get_now in WebAssembly instead (src/timer.c); the build wraps both.
+extern "C" double __real_emscripten_get_now( void );
+extern "C" double __wrap_emscripten_get_now( void )
+{
+	return s_stepTimers ? __real_emscripten_get_now() : 0.0;
+}
+
 static void enableStepTimers( bool on )
 {
 	s_stepTimers = on;
