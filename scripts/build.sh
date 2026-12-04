@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build Box2D with emscripten and link the box2d3-wasm embind glue into ES modules (browser and Node). Both flavours are
-# single-threaded: Box2D's source, its glue and box2cpp are used as pinned, unchanged (scripts/versions.json).
+# single-threaded: Box2D's source is used as pinned (scripts/versions.json); box2cpp's header is generated for it and the
+# glue patched for its API, in build/ (README).
 #
 #   standard  wasm SIMD (dist/box2d.mjs)
 #   scalar    no SIMD, Box2D's scalar math (dist/box2d.scalar.mjs)
@@ -25,6 +26,22 @@ GLUE="$ROOT/deps/box2d3-wasm/box2d3-wasm"
 command -v emcc >/dev/null || { echo "emcc not found. Activate emsdk first." >&2; exit 1; }
 
 mkdir -p "$OUT" "$ROOT/build"
+
+# box2cpp's header is generated from Box2D's headers (box2cpp's Makefile, run here by hand: no make on Windows). The pinned
+# copy was made for an older Box2D, so it is generated again for the pin. The step's pull-model task calls are left out:
+# the generator cannot tell their constness from the name, and this build has no threads.
+CPP="$ROOT/build/box2cpp/include"
+mkdir -p "$CPP/box2cpp"
+( cd "$ROOT/deps/box2cpp" \
+  && cat "$BOX2D"/include/box2d/*.h \
+  | perl -pe 'while ((tr/(//) > (tr/)//)) { my $n = <>; last unless defined $n; chomp; $n =~ s/^\s+//; $_ .= " " . $n; }' \
+  | grep -v 'b2World_BeginStep\|b2World_ContinueStep' \
+  | gawk -vbox2d_dir="$BOX2D" -vsecond_file="$ROOT/build/box2cpp/part2" -f generator/generate.awk > "$CPP/box2cpp/box2cpp.h" \
+  && cat "$ROOT/build/box2cpp/part2" >> "$CPP/box2cpp/box2cpp.h" ) || { echo "box2cpp generation failed" >&2; exit 1; }
+
+# The glue follows the pin's API (scripts/glue.patch): motion locks became fixedRotation and a joint (Box2D #1138).
+cp "$GLUE/csrc/glue.cpp" "$ROOT/build/glue.cpp"
+patch -s -p1 -d "$ROOT/build" < "$DIR/glue.patch" || { echo "scripts/glue.patch does not apply" >&2; exit 1; }
 
 for FLAVOUR in $FLAVOURS; do
   case "$FLAVOUR" in
@@ -56,14 +73,14 @@ for FLAVOUR in $FLAVOURS; do
   echo "==> emcc link ($FLAVOUR) -> $OUT/$BASENAME.mjs"
   # No threading.cpp and no enkiTS: this build has no threads. The upstream's STACK_OVERFLOW_CHECK=2 and --minify 0 are
   # left out as well.
-  em++ -lembind "$GLUE/csrc/glue.cpp" "$GLUE/csrc/debugDraw.cpp" "$ROOT/csrc/clock.cpp" "$ROOT/csrc/flat.cpp" "$LIB" \
+  em++ -lembind "$ROOT/build/glue.cpp" "$GLUE/csrc/debugDraw.cpp" "$ROOT/csrc/clock.cpp" "$ROOT/csrc/flat.cpp" "$LIB" \
     -I "$BOX2D/include" \
-    -I "$ROOT/deps/box2cpp/include" \
+    -I "$CPP" \
     -std=c++20 \
     -DNDEBUG \
     "$OPT" -flto \
     ${SIMD_FLAGS[@]+"${SIMD_FLAGS[@]}"} \
-    -Wl,--wrap=clock_gettime \
+    -Wl,--wrap=clock_gettime -Wl,--wrap=emscripten_get_now \
     -sMODULARIZE=1 \
     -sEXPORT_ES6=1 \
     -sEXPORT_NAME=Box2D \

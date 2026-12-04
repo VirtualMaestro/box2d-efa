@@ -26,6 +26,10 @@ jobs:
       - name: Fetch pinned sources
         run: npm run fetch-deps
 
+      # box2cpp's generator is a gawk script (scripts/build.sh).
+      - name: Tools
+        run: command -v gawk || (sudo apt-get update && sudo apt-get install -y gawk)
+
       - name: Build wasm (standard, scalar)
         run: npm run build
 

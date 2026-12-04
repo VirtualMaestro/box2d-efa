@@ -4,13 +4,22 @@
 threads. **It is built for EFA's needs:** it is public, but it does not promise general use, a stable API or support, and
 it changes when EFA needs it to.
 
-Nothing is forked. `scripts/versions.json` pins the sources, which are used unchanged:
+Nothing is forked. `scripts/versions.json` pins the sources:
 
 | Source | What | Pin |
 |---|---|---|
 | [Birch-san/box2d3-wasm](https://github.com/Birch-san/box2d3-wasm) | the embind glue, as in its `v6.0.0` | `59223b1` |
-| [Birch-san/box2d](https://github.com/Birch-san/box2d) | Box2D, with that binding's wasm fixes on top of upstream | `acb3554` |
-| [Birch-san/box2cpp](https://github.com/Birch-san/box2cpp) | the C++ wrapper the glue uses | `82139be` |
+| [erincatto/box2d](https://github.com/erincatto/box2d) | Box2D, upstream `main` (2026-12-03, after #1140) | `4f5245d` |
+| [Birch-san/box2cpp](https://github.com/Birch-san/box2cpp) | the C++ wrapper the glue uses: its generator | `82139be` |
+
+Box2D is used unchanged. The glue and the wrapper were made for an older Box2D, so the build adapts them in `build/`,
+leaving `deps/` as fetched: the wrapper's header is generated again from the pin's headers by box2cpp's own generator
+(which gives the pinned header byte for byte from the headers it was made from), and `scripts/glue.patch` follows the
+pin's API: motion locks became `fixedRotation` and a motion lock joint (#1138), and the joint and the revolute spring's
+torque limit that came with them are bound. The previous pin, `Birch-san/box2d` `acb3554`, carried two fixes of its own
+on top of upstream #1125 (the mover's collision point on the rounded surface and in the query frame; the mover and pogo
+joints in the torque and separation switches). The second is upstream now; the first is not, and EFA does not call
+`b2World_CollideMover`.
 
 The API is the one of the npm package `box2d3-wasm`, without `TaskSystem` and `b2CreateThreadedWorld`.
 
@@ -21,8 +30,8 @@ isolation). This repository builds:
 
 | Flavour | File | SIMD | wasm, gzip -9 | mjs, gzip -9 | Together, against `compat` |
 |---|---|---|---|---|---|
-| `standard` | `box2d.mjs`, `box2d.wasm` | yes | 484 915, 174 120 | 55 287, 14 168 | 188 288, -49.6 KB |
-| `scalar` | `box2d.scalar.mjs`, `box2d.scalar.wasm` | no | 499 085, 182 558 | 55 301, 14 181 | 196 739, -41.2 KB |
+| `standard` | `box2d.mjs`, `box2d.wasm` | yes | 494 507, 178 254 | 54 801, 13 960 | 192 214, -45.7 KB |
+| `scalar` | `box2d.scalar.mjs`, `box2d.scalar.wasm` | no | 509 139, 186 930 | 54 815, 13 972 | 200 902, -37.0 KB |
 | npm `compat` | | no | 611 964, 210 890 | 101 985, 27 046 | 237 936 |
 
 - `-Os` with LTO instead of `-O3` with LTO; no `STACK_OVERFLOW_CHECK=2`; the JS is minified; no threads and no enkiTS.

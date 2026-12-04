@@ -1,0 +1,92 @@
+--- a/glue.cpp
++++ b/glue.cpp
+@@ -1026,13 +1026,6 @@
+         .value("b2_bodyTypeCount", b2_bodyTypeCount)
+         ;
+ 
+-    class_<b2MotionLocks>("b2MotionLocks")
+-        .constructor()
+-        .property("linearX", &b2MotionLocks::linearX)
+-        .property("linearY", &b2MotionLocks::linearY)
+-        .property("angularZ", &b2MotionLocks::angularZ)
+-    ;
+-
+     class_<b2BodyDef>("b2BodyDef")
+         .constructor()
+         .constructor<const b2BodyDef&>()
+@@ -1056,7 +1049,7 @@
+         .property("allowFastRotation", &b2BodyDef::allowFastRotation)
+         .property("enableContactRecycling", &b2BodyDef::enableContactRecycling)
+         .property("internalValue", &b2BodyDef::internalValue)
+-        .property("motionLocks", &b2BodyDef::motionLocks, return_value_policy::reference())
++        .property("fixedRotation", &b2BodyDef::fixedRotation)
+         ;
+ 
+     class_<BasicBodyInterface<Body, false>>("BasicBodyInterface");
+@@ -1122,8 +1115,8 @@
+         .function("IsBullet", &Body::IsBullet)
+         .function("EnableContactRecycling", &Body::EnableContactRecycling)
+         .function("IsContactRecyclingEnabled", &Body::IsContactRecyclingEnabled)
+-        .function("SetMotionLocks", &Body::SetMotionLocks)
+-        .function("GetMotionLocks", &Body::GetMotionLocks)
++        .function("SetFixedRotation", &Body::SetFixedRotation)
++        .function("IsFixedRotation", &Body::IsFixedRotation)
+         .function("ComputeBounds", &Body::ComputeBounds)
+         .function("GetMinExtent", &Body::GetMinExtent)
+         .function("GetMaxExtent", &Body::GetMaxExtent)
+@@ -1188,6 +1181,7 @@
+         .value("b2_revoluteJoint", b2JointType::b2_revoluteJoint)
+         .value("b2_weldJoint", b2JointType::b2_weldJoint)
+         .value("b2_wheelJoint", b2JointType::b2_wheelJoint)
++        .value("b2_motionLockJoint", b2JointType::b2_motionLockJoint)
+         ;
+ 
+     class_<b2::MaybeConstBodyRef<false>>("BodyRef");
+@@ -1338,6 +1332,15 @@
+         .property("base", &b2FilterJointDef::base, return_value_policy::reference())
+     ;
+ 
++    class_<b2MotionLockJointDef>("b2MotionLockJointDef")
++        .constructor()
++        .constructor<const b2MotionLockJointDef&>()
++        .property("base", &b2MotionLockJointDef::base, return_value_policy::reference())
++        .property("lockLinearX", &b2MotionLockJointDef::lockLinearX)
++        .property("lockLinearY", &b2MotionLockJointDef::lockLinearY)
++        .property("internalValue", &b2MotionLockJointDef::internalValue)
++    ;
++
+     class_<b2PrismaticJointDef>("b2PrismaticJointDef")
+         .constructor()
+         .constructor<const b2PrismaticJointDef&>()
+@@ -1368,6 +1371,7 @@
+         .property("enableMotor", &b2RevoluteJointDef::enableMotor)
+         .property("maxMotorTorque", &b2RevoluteJointDef::maxMotorTorque)
+         .property("motorSpeed", &b2RevoluteJointDef::motorSpeed)
++        .property("maxSpringTorque", &b2RevoluteJointDef::maxSpringTorque)
+     ;
+ 
+     class_<b2WeldJointDef>("b2WeldJointDef")
+@@ -2123,8 +2127,8 @@
+         const char* name = b2Body_GetName(bodyId);
+         return name != nullptr ? std::string(name) : std::string();
+     });
+-    function("b2Body_SetMotionLocks", &b2Body_SetMotionLocks);
+-    function("b2Body_GetMotionLocks", &b2Body_GetMotionLocks);
++    function("b2Body_SetFixedRotation", &b2Body_SetFixedRotation);
++    function("b2Body_IsFixedRotation", &b2Body_IsFixedRotation);
+     function("b2Body_GetPointer", +[](b2BodyId bodyId) -> emscripten::val {
+         return emscripten::val(bodyId.index1);
+     });
+@@ -2190,6 +2194,12 @@
+     function("b2CreatePogoJoint", &b2CreatePogoJoint, allow_raw_pointers());
+     function("b2DefaultFilterJointDef", &b2DefaultFilterJointDef);
+     function("b2CreateFilterJoint", &b2CreateFilterJoint, allow_raw_pointers());
++    function("b2DefaultMotionLockJointDef", &b2DefaultMotionLockJointDef);
++    function("b2CreateMotionLockJoint", &b2CreateMotionLockJoint, allow_raw_pointers());
++    function("b2MotionLockJoint_EnableLinearLock", &b2MotionLockJoint_EnableLinearLock);
++    function("b2MotionLockJoint_IsLinearLockEnabled", &b2MotionLockJoint_IsLinearLockEnabled);
++    function("b2RevoluteJoint_SetMaxSpringTorque", &b2RevoluteJoint_SetMaxSpringTorque);
++    function("b2RevoluteJoint_GetMaxSpringTorque", &b2RevoluteJoint_GetMaxSpringTorque);
+     function("b2DefaultPrismaticJointDef", &b2DefaultPrismaticJointDef);
+     function("b2CreatePrismaticJoint", &b2CreatePrismaticJoint, allow_raw_pointers());
+     function("b2DefaultRevoluteJointDef", &b2DefaultRevoluteJointDef);

@@ -4,8 +4,8 @@
     "sha": "59223b1381c20812a0e91d2c7bde5302cf746cb1"
   },
   "box2d": {
-    "repo": "https://github.com/Birch-san/box2d.git",
-    "sha": "acb3554d25f19dd98867d697b63d00282655b481"
+    "repo": "https://github.com/erincatto/box2d.git",
+    "sha": "4f5245d96d23c235d2a185cbeee1b0d3f4182322"
   },
   "box2cpp": {
     "repo": "https://github.com/Birch-san/box2cpp.git",
